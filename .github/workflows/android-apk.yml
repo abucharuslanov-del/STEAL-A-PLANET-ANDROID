@@ -1,0 +1,31 @@
+name: Build STEAL A PLANET Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Prepare build folder
+        run: mkdir -p build
+      - name: Import Godot project
+        run: godot --headless --editor --path . --quit
+      - name: Export Android APK
+        run: godot --headless --path . --export-debug "Android" build/STEAL-A-PLANET.apk
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: STEAL-A-PLANET-Android-APK
+          path: build/STEAL-A-PLANET.apk
+          if-no-files-found: error
+          retention-days: 14
