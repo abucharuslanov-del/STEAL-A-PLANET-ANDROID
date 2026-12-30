@@ -11,17 +11,52 @@ permissions:
 jobs:
   build-android:
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.4.1
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Prepare build folder
-        run: mkdir -p build
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Godot 4.4.1 and Android export templates
+        run: |
+          set -e
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          curl -L --fail -o godot.zip "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip"
+          unzip -o godot.zip
+          sudo install -m 0755 Godot_v4.4.1-stable_linux.x86_64 /usr/local/bin/godot
+          curl -L --fail -o templates.tpz "https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz"
+          unzip -o templates.tpz -d templates
+          cp -a templates/templates/. "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          godot --version
+      - name: Configure Android debug signing
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          p = Path("export_presets.cfg")
+          s = p.read_text()
+          marker = 'package/signed=true'
+          additions = '\nkeystore/debug="' + str(Path(os.environ["RUNNER_TEMP"]) / "debug.keystore") + '"'
+          additions += '\nkeystore/debug_user="androiddebugkey"'
+          additions += '\nkeystore/debug_password="android"'
+          if "keystore/debug=" not in s:
+              s = s.replace(marker, marker + additions)
+          p.write_text(s)
+          PY
       - name: Import Godot project
         run: godot --headless --editor --path . --quit
       - name: Export Android APK
-        run: godot --headless --path . --export-debug "Android" build/STEAL-A-PLANET.apk
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/STEAL-A-PLANET.apk
+          test -s build/STEAL-A-PLANET.apk
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
