@@ -171,6 +171,22 @@ func _make_ui() -> void:
 	var help := Label.new()
 	help.text = "WASD / arrows: move   Space: jump"
 	col.add_child(help)
+	# Large on-screen controls for Android touch screens.
+	_add_touch_key(layer, "▲", "move_forward", Vector2(112, 500))
+	_add_touch_key(layer, "◀", "move_left", Vector2(35, 565))
+	_add_touch_key(layer, "▼", "move_back", Vector2(112, 565))
+	_add_touch_key(layer, "▶", "move_right", Vector2(189, 565))
+	_add_touch_key(layer, "JUMP", "jump", Vector2(1050, 550))
+
+func _add_touch_key(layer: CanvasLayer, caption: String, action: String, pos: Vector2) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.position = pos
+	button.custom_minimum_size = Vector2(68, 62)
+	button.add_theme_font_size_override("font_size", 22)
+	layer.add_child(button)
+	button.button_down.connect(func(): Input.action_press(action))
+	button.button_up.connect(func(): Input.action_release(action))
 
 func _host_game() -> void:
 	var peer := ENetMultiplayerPeer.new()
